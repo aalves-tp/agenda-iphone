@@ -249,7 +249,11 @@ $('deleteItem').onclick=()=>{
 };
 $('taskList').addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
-if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+	if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+	 let refreshing=false;
+	 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(refreshing)return;refreshing=true;location.reload();});
+	 navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{});
+	}
 async function initApp(){
  renderEvents();renderTasks();
  try{await loadCloudBackup();renderEvents();renderTasks();cloudReady=true;}
