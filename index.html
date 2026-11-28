@@ -99,6 +99,8 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 (()=>{
 const $=id=>document.getElementById(id);
 const today=new Date(); today.setHours(0,0,0,0);
+const SYNC_URL="https://script.google.com/macros/s/AKfycbyC2fvb0SWHayL5r7d8trzlnofSB_HfGQwvp2iFlXGNeGzM_Pk6xala6d3OWTepgshR/exec";
+const SYNC_TOKEN="sk_agenda_7vK9mP2xLq8wR4nZ6tY1bJ5h";
 const iso=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10)};
 const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const fmtDate=s=>parse(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
@@ -106,14 +108,37 @@ const relative=s=>{if(!s)return 'Sem prazo';const d=parse(s);const diff=Math.rou
 const monthLabel=s=>{const d=parse(s);return d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase())};
 const weekday=s=>parse(s).toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
 let events=JSON.parse(localStorage.getItem('agenda_events')||'[]');
-let tasks=JSON.parse(localStorage.getItem('agenda_tasks')||'[]').map(t=>({...t,importance:t.importance||'Médio',subtasks:Array.isArray(t.subtasks)?t.subtasks.map(s=>({id:s.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),text:s.text||'',done:!!s.done})).filter(s=>s.text):[]}));
+const normalizeTask=t=>({...t,importance:t.importance||'Médio',subtasks:Array.isArray(t.subtasks)?t.subtasks.map(s=>({id:s.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),text:s.text||'',done:!!s.done})).filter(s=>s.text):[]});
+let tasks=JSON.parse(localStorage.getItem('agenda_tasks')||'[]').map(normalizeTask);
 const importanceOrder={Urgente:0,Importante:1,'Médio':2,'Secundário':3,Travado:4};
 let screen='events',filter='upcoming',editing=null,kind='event';
-const persist=()=>{localStorage.setItem('agenda_events',JSON.stringify(events));localStorage.setItem('agenda_tasks',JSON.stringify(tasks));};
-persist();
+let cloudReady=false,cloudSaveTimer=null,cloudSaveInFlight=false;
+const persist=(sync=true)=>{localStorage.setItem('agenda_events',JSON.stringify(events));localStorage.setItem('agenda_tasks',JSON.stringify(tasks));if(sync)queueCloudSave();};
+persist(false);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const backupStatus=$('backupStatus');
 const setBackupStatus=text=>{backupStatus.textContent=text;};
+const cloudRequestUrl=()=>`${SYNC_URL}?token=${encodeURIComponent(SYNC_TOKEN)}`;
+async function saveCloudBackup(){
+ if(!cloudReady||cloudSaveInFlight)return;
+ cloudSaveInFlight=true;
+ try{
+  const response=await fetch(cloudRequestUrl(),{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({format:'agenda-iphone-backup',version:1,createdAt:new Date().toISOString(),events,tasks})});
+  const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||`HTTP ${response.status}`);
+  setBackupStatus(`Nuvem atualizada às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`);
+ }catch(err){console.error('Sincronização da agenda falhou:',err);setBackupStatus('Nuvem indisponível — dados locais preservados');}
+ finally{cloudSaveInFlight=false;}
+}
+function queueCloudSave(){
+ if(!cloudReady)return;
+ clearTimeout(cloudSaveTimer);setBackupStatus('Sincronizando com a nuvem…');cloudSaveTimer=setTimeout(saveCloudBackup,700);
+}
+async function loadCloudBackup(){
+ const response=await fetch(cloudRequestUrl(),{method:'GET',redirect:'follow',cache:'no-store'});
+ const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||`HTTP ${response.status}`);
+ if(data.format!=='agenda-iphone-backup'||!Array.isArray(data.events)||!Array.isArray(data.tasks))throw new Error('Formato de backup incompatível');
+ events=data.events.filter(e=>e&&typeof e.name==='string'&&typeof e.date==='string');tasks=data.tasks.filter(t=>t&&typeof t.name==='string').map(normalizeTask);persist(false);setBackupStatus(`Nuvem carregada: ${events.length} eventos e ${tasks.length} tarefas`);
+}
 function saveBackup(){
  const payload={format:'agenda-iphone-backup',version:1,createdAt:new Date().toISOString(),events,tasks};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
@@ -225,7 +250,12 @@ $('deleteItem').onclick=()=>{
 $('taskList').addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-renderEvents();renderTasks();
+async function initApp(){
+ renderEvents();renderTasks();
+ try{await loadCloudBackup();renderEvents();renderTasks();cloudReady=true;}
+ catch(err){console.error('Carregamento da nuvem falhou:',err);cloudReady=true;setBackupStatus('Nuvem indisponível — dados locais preservados');}
+}
+initApp();
 })();
 </script>
 </body></html>
