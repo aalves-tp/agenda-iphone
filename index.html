@@ -54,13 +54,14 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 [hidden]{display:none!important}
 @media(max-width:430px){.app{padding-left:14px;padding-right:14px}.backup-bar{display:block;margin:-8px 0 16px;padding:11px}.backup-bar #backupStatus{display:block;margin-bottom:10px}.backup-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.backup-button{width:100%;padding:10px 6px;font-size:11px}.tabs{margin-bottom:20px}.toolbar{align-items:flex-start}.primary{padding:10px 11px}.form-row{grid-template-columns:1fr}.subtask-add{grid-template-columns:1fr}.subtask-add button{padding:11px}}
 @media(min-width:600px){.app{padding-top:34px}.event{padding:16px}.modal-backdrop{align-items:center}}
+.queue-note{margin:-6px 0 15px;padding:11px 12px;border:1px dashed var(--line);color:var(--muted);font:11px/1.45 Arial,sans-serif}.task-side{display:grid;justify-items:end;gap:8px}.queue-add,.queue-remove,.queue-move{border:1px solid #766348;background:transparent;color:var(--accent-strong);border-radius:2px;font:700 10px Arial,sans-serif;padding:5px 7px;white-space:nowrap}.queue-add.in-queue{color:var(--muted);border-color:var(--line);cursor:default}.queue-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;padding:13px;background:linear-gradient(135deg,#2a241e,#211d19);border:1px solid var(--line);border-radius:3px;margin-bottom:8px;box-shadow:0 7px 18px #0003}.queue-position{color:var(--accent);font:700 11px Arial,sans-serif;letter-spacing:.5px;margin-bottom:5px}.queue-controls{display:flex;gap:5px;justify-content:flex-end}.queue-controls button{min-width:30px}.queue-item.temporarily-done .task-name,.queue-item.temporarily-done .task-checklist{opacity:.42}.queue-empty{border:1px dashed #6c5940;border-radius:3px;padding:30px 18px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6;margin-top:12px;background:#201b1699}.queue-empty b{display:block;color:var(--paper);font-size:16px;margin-bottom:5px}
 </style>
 </head>
 <body>
 <div class="app">
 <header><div><h1>Agenda</h1></div><div class="header-date" id="todayLabel"></div></header>
 <div class="backup-bar" aria-label="Backup dos dados"><span id="backupStatus">Salve uma cópia para proteger sua agenda</span><div class="backup-actions"><button class="backup-button" id="saveBackup" type="button">Salvar cache</button><button class="backup-button" id="loadBackup" type="button">Carregar cache</button></div><input id="backupInput" type="file" accept="application/json,.json" hidden></div>
-<nav class="tabs"><button class="tab active" data-screen="events">Calendário</button><button class="tab" data-screen="tasks">Pendências</button></nav>
+<nav class="tabs"><button class="tab active" data-screen="events">Calendário</button><button class="tab" data-screen="tasks">Pendências</button><button class="tab" data-screen="queue">Fila</button></nav>
 <main id="eventsScreen">
   <div class="toolbar"><div><h2>Agendamentos</h2><div class="sub">Do mais próximo ao mais distante</div></div><button class="primary" id="addEvent">＋ Evento</button></div>
   <div class="filters" id="eventFilters">
@@ -72,10 +73,15 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
   <div id="eventList"></div>
 </main>
 <main id="tasksScreen" hidden>
-  <div class="toolbar"><div><h2>Pendências</h2><div class="sub">O que ainda precisa ser feito</div></div><button class="primary" id="addTask">＋ Tarefa</button></div>
-  <div class="task-head"><span>Tarefa</span><span>Importância</span></div>
-  <div id="taskList"></div>
-</main>
+	  <div class="toolbar"><div><h2>Pendências</h2><div class="sub">O que ainda precisa ser feito</div></div><button class="primary" id="addTask">＋ Tarefa</button></div>
+	  <div class="task-head"><span>Tarefa</span><span>Importância</span></div>
+	  <div id="taskList"></div>
+	</main>
+	<main id="queueScreen" hidden>
+	  <div class="toolbar"><div><h2>Fila</h2><div class="sub">Uma ordem temporária para cuidar agora</div></div><button class="backup-button" id="clearQueue" type="button">Limpar fila</button></div>
+	  <div class="queue-note">Adicione tarefas pela lista de Pendências. A fila não altera a importância nem a ordem original.</div>
+	  <div id="queueList"></div>
+	</main>
 </div>
 <div class="bottom-add" id="bottomAdd" hidden><button class="primary" id="bottomAddButton">＋ Nova tarefa</button></div>
 <div class="modal-backdrop" id="modalBackdrop">
@@ -112,8 +118,11 @@ let events=JSON.parse(localStorage.getItem('agenda_events')||'[]');
 	const tomorrowKey=()=>{const d=new Date(today);d.setDate(d.getDate()+1);return iso(d)};
 	const normalizeTask=t=>({...t,importance:t.importance||'Médio',doneUntil:typeof t.doneUntil==='string'&&t.doneUntil>todayKey?t.doneUntil:null,subtasks:Array.isArray(t.subtasks)?t.subtasks.map(s=>({id:s.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),text:s.text||'',done:!!s.done})).filter(s=>s.text):[]});
 	let tasks=JSON.parse(localStorage.getItem('agenda_tasks')||'[]').map(normalizeTask);
+	let queue=JSON.parse(localStorage.getItem('agenda_queue')||'[]').filter(id=>typeof id==='string');
 	const importanceOrder={Urgente:0,Importante:1,'Médio':2,'Secundário':3,Travado:4};
 	const taskIsTemporarilyDone=t=>!!t.doneUntil&&t.doneUntil>todayKey;
+	const saveQueue=()=>localStorage.setItem('agenda_queue',JSON.stringify(queue));
+	const taskInQueue=id=>queue.includes(id);
 let screen='events',filter='upcoming',editing=null,kind='event';
 let cloudReady=false,cloudSaveTimer=null,cloudSaveInFlight=false;
 const persist=(sync=true)=>{localStorage.setItem('agenda_events',JSON.stringify(events));localStorage.setItem('agenda_tasks',JSON.stringify(tasks));if(sync)queueCloudSave();};
@@ -192,19 +201,41 @@ function renderEvents(){
   $('eventList').append(el);
  });
 }
+	function makeTaskMain(t){
+	 const main=document.createElement('div');main.className='task-main';
+	 const n=document.createElement('div');n.className='task-name';n.textContent=t.name;main.append(n);
+	 if(t.subtasks.length){const list=document.createElement('div');list.className='task-checklist';t.subtasks.forEach(s=>{const row=document.createElement('label');row.className='task-subtask'+(s.done?' done':'');const box=document.createElement('input');box.type='checkbox';box.checked=s.done;const text=document.createElement('span');text.textContent=s.text;box.addEventListener('click',ev=>{ev.stopPropagation();s.done=box.checked;persist();renderTasks();renderQueue();});row.append(box,text);list.append(row);});main.append(list);}
+	 return main;
+	}
 	function renderTasks(){
 	 $('taskList').innerHTML='';
 	 tasks.sort((a,b)=>{const ad=taskIsTemporarilyDone(a),bd=taskIsTemporarilyDone(b);if(ad!==bd)return ad?1:-1;return (importanceOrder[a.importance]??2)-(importanceOrder[b.importance]??2);});
 	 if(!tasks.length){$('taskList').innerHTML='<div class="empty"><b>Tudo em dia?</b>Suas tarefas pendentes aparecerão aqui.</div>';return;}
 	 tasks.forEach(t=>{
 	  const el=document.createElement('div');el.className='task'+(taskIsTemporarilyDone(t)?' temporarily-done':'');
-  const main=document.createElement('div');main.className='task-main';
-  const n=document.createElement('div');n.className='task-name';n.textContent=t.name;main.append(n);
-  if(t.subtasks.length){const list=document.createElement('div');list.className='task-checklist';t.subtasks.forEach(s=>{const row=document.createElement('label');row.className='task-subtask'+(s.done?' done':'');const box=document.createElement('input');box.type='checkbox';box.checked=s.done;const text=document.createElement('span');text.textContent=s.text;box.addEventListener('click',ev=>{ev.stopPropagation();s.done=box.checked;persist();renderTasks();});row.append(box,text);list.append(row);});main.append(list);}
-  const importance=document.createElement('span');importance.className='importance';importance.textContent=t.importance||'Médio';el.append(main,importance);el.addEventListener('click',()=>openEditor('task',t.id));$('taskList').append(el);
- });
-}
-function setScreen(s){screen=s;$('eventsScreen').hidden=s!=='events';$('tasksScreen').hidden=s!=='tasks';$('bottomAdd').hidden=s!=='tasks';document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.screen===s));}
+	  const side=document.createElement('div');side.className='task-side';
+	  const importance=document.createElement('span');importance.className='importance';importance.textContent=t.importance||'Médio';
+	  const add=document.createElement('button');add.type='button';add.className='queue-add'+(taskInQueue(t.id)?' in-queue':'');add.textContent=taskInQueue(t.id)?'Na fila':'＋ Fila';add.disabled=taskInQueue(t.id);add.onclick=ev=>{ev.stopPropagation();if(!taskInQueue(t.id)){queue.push(t.id);saveQueue();renderTasks();renderQueue();}};
+	  side.append(importance,add);el.append(makeTaskMain(t),side);el.addEventListener('click',()=>openEditor('task',t.id));$('taskList').append(el);
+	 });
+	}
+	function renderQueue(){
+	 queue=queue.filter(id=>tasks.some(t=>t.id===id));saveQueue();$('queueList').innerHTML='';
+	 if(!queue.length){$('queueList').innerHTML='<div class="queue-empty"><b>Sua fila está vazia</b>Adicione tarefas pela lista de Pendências para organizar o que vem agora.</div>';return;}
+	 queue.forEach((id,index)=>{
+	  const t=tasks.find(item=>item.id===id);if(!t)return;
+	  const el=document.createElement('div');el.className='queue-item'+(taskIsTemporarilyDone(t)?' temporarily-done':'');
+	  const main=makeTaskMain(t);const position=document.createElement('div');position.className='queue-position';position.textContent=`${index+1}º da fila`;main.prepend(position);main.onclick=()=>openEditor('task',t.id);
+	  const side=document.createElement('div');side.className='task-side';const importance=document.createElement('span');importance.className='importance';importance.textContent=t.importance||'Médio';
+	  const controls=document.createElement('div');controls.className='queue-controls';
+	  const up=document.createElement('button');up.type='button';up.className='queue-move';up.textContent='↑';up.setAttribute('aria-label','Subir na fila');up.disabled=index===0;up.onclick=()=>moveQueue(index,-1);
+	  const down=document.createElement('button');down.type='button';down.className='queue-move';down.textContent='↓';down.setAttribute('aria-label','Descer na fila');down.disabled=index===queue.length-1;down.onclick=()=>moveQueue(index,1);
+	  const remove=document.createElement('button');remove.type='button';remove.className='queue-remove';remove.textContent='Remover';remove.onclick=()=>{queue.splice(index,1);saveQueue();renderTasks();renderQueue();};
+	  controls.append(up,down);side.append(importance,controls,remove);el.append(main,side);$('queueList').append(el);
+	 });
+	}
+	function moveQueue(index,delta){const target=index+delta;if(target<0||target>=queue.length)return;[queue[index],queue[target]]=[queue[target],queue[index]];saveQueue();renderQueue();}
+	function setScreen(s){screen=s;$('eventsScreen').hidden=s!=='events';$('tasksScreen').hidden=s!=='tasks';$('queueScreen').hidden=s!=='queue';$('bottomAdd').hidden=s!=='tasks';document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.screen===s));}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setScreen(b.dataset.screen)));
 document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderEvents();}));
 function renderSubtaskEditor(items=[]){
@@ -239,19 +270,20 @@ $('editorForm').addEventListener('submit',e=>{
 	  const obj={id:editing||uid(),name,importance:$('importanceInput').value,doneUntil:old?.doneUntil||null,subtasks};
   if(editing)tasks=tasks.map(x=>x.id===editing?obj:x);else tasks.push(obj);
  }
- persist();close();renderEvents();renderTasks();
-});
-	$('completeItem').onclick=()=>{
+	 persist();close();renderEvents();renderTasks();renderQueue();
+	});
+		$('completeItem').onclick=()=>{
 	 if(!editing||kind!=='task')return;
 	 const task=tasks.find(x=>x.id===editing);if(!task)return;
 	 task.doneUntil=tomorrowKey();
-	 persist();close();renderTasks();
+		 persist();close();renderTasks();renderQueue();
+		};
+	$('deleteItem').onclick=()=>{
+	 if(!editing)return;
+	 if(kind==='event')events=events.filter(x=>x.id!==editing);else {tasks=tasks.filter(x=>x.id!==editing);queue=queue.filter(id=>id!==editing);saveQueue();}
+	 persist();close();renderEvents();renderTasks();renderQueue();
 	};
-$('deleteItem').onclick=()=>{
- if(!editing)return;
- if(kind==='event')events=events.filter(x=>x.id!==editing);else tasks=tasks.filter(x=>x.id!==editing);
- persist();close();renderEvents();renderTasks();
-};
+	$('clearQueue').onclick=()=>{if(!queue.length)return;if(confirm('Limpar a fila temporária? As pendências originais não serão alteradas.')){queue=[];saveQueue();renderTasks();renderQueue();}};
 $('taskList').addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 	if('serviceWorker' in navigator && location.protocol.startsWith('http')){
@@ -260,8 +292,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 	 navigator.serviceWorker.register('./sw.js').then(reg=>reg.update()).catch(()=>{});
 	}
 async function initApp(){
- renderEvents();renderTasks();
- try{await loadCloudBackup();renderEvents();renderTasks();cloudReady=true;}
+	 renderEvents();renderTasks();renderQueue();
+	 try{await loadCloudBackup();renderEvents();renderTasks();renderQueue();cloudReady=true;}
  catch(err){console.error('Carregamento da nuvem falhou:',err);cloudReady=true;setBackupStatus('Nuvem indisponível — dados locais preservados');}
 }
 initApp();
