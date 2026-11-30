@@ -40,7 +40,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .event.done{opacity:.48}.event.done .event-name{text-decoration:line-through}
 .check{width:25px;height:25px;border:1px solid #766348;border-radius:50%;background:transparent;color:var(--accent-strong);display:grid;place-items:center;font-size:14px}.check.checked{background:#665238;border-color:var(--accent)}
 .task-head{display:grid;grid-template-columns:1fr auto;padding:0 12px 9px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px;font-family:Arial,sans-serif}
-.task{display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px;padding:16px 13px;background:linear-gradient(135deg,#2a241e,#211d19);border:1px solid var(--line);border-radius:3px;margin-bottom:8px;box-shadow:0 7px 18px #0003}.task-main{min-width:0}.task-name{font-size:16px;font-weight:650;line-height:1.3}.importance{font-size:11px;color:var(--accent);white-space:nowrap;font-family:Arial,sans-serif;border:1px solid #766348;padding:4px 6px;border-radius:2px}.task-checklist{display:grid;gap:6px;margin-top:10px}.task-subtask{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font:12px/1.35 Arial,sans-serif}.task-subtask input{width:17px;height:17px;flex:0 0 17px;margin:0;padding:0;accent-color:var(--accent)}.task-subtask.done span{text-decoration:line-through;opacity:.55}
+.task{display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px;padding:16px 13px;background:linear-gradient(135deg,#2a241e,#211d19);border:1px solid var(--line);border-radius:3px;margin-bottom:8px;box-shadow:0 7px 18px #0003}.task-main{min-width:0}.task-name{font-size:16px;font-weight:650;line-height:1.3}.task.temporarily-done .task-name,.task.temporarily-done .task-checklist{opacity:.42}.importance{font-size:11px;color:var(--accent);white-space:nowrap;font-family:Arial,sans-serif;border:1px solid #766348;padding:4px 6px;border-radius:2px}.task-checklist{display:grid;gap:6px;margin-top:10px}.task-subtask{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font:12px/1.35 Arial,sans-serif}.task-subtask input{width:17px;height:17px;flex:0 0 17px;margin:0;padding:0;accent-color:var(--accent)}.task-subtask.done span{text-decoration:line-through;opacity:.55}
 .empty{border:1px dashed #6c5940;border-radius:3px;padding:30px 18px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6;margin-top:12px;background:#201b1699}.empty b{display:block;color:var(--paper);font-size:16px;margin-bottom:5px}
 .bottom-add{position:fixed;bottom:calc(15px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(680px,calc(100% - 34px));display:flex;justify-content:flex-end;pointer-events:none}.bottom-add button{pointer-events:auto;box-shadow:0 8px 30px #0008;border-radius:3px;padding:14px 19px;font-size:14px}
 .modal-backdrop{position:fixed;inset:0;background:#080604dd;display:none;align-items:flex-end;justify-content:center;z-index:10;padding:12px}.modal-backdrop.show{display:flex}
@@ -90,7 +90,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
    <div id="taskFields" hidden><label for="importanceInput">Nível de importância</label><select id="importanceInput" required><option value="Urgente">Urgente</option><option value="Importante">Importante</option><option value="Médio" selected>Médio</option><option value="Secundário">Secundário</option><option value="Travado">Travado</option></select><div class="subtasks-editor"><label for="subtaskInput">Subtarefas / checklist</label><div class="subtask-add"><input id="subtaskInput" maxlength="120" placeholder="Ex.: Comprar alho"><button type="button" id="addSubtask">Adicionar</button></div><div class="subtask-list" id="subtaskEditorList"></div></div></div>
    <div class="actions"><button type="button" class="cancel" id="cancelModal">Cancelar</button><button type="submit" class="save">Salvar</button></div>
    <div class="actions" id="completeRow" hidden><button type="button" class="save" id="completeItem">Marcar como feita</button></div>
-   <div class="actions" id="deleteRow" hidden><button type="button" class="delete" id="deleteItem">Excluir</button></div>
+   <div class="actions" id="deleteRow" hidden><button type="button" class="delete" id="deleteItem">Marcar como finalizada</button></div>
    <div class="small-note" id="modalHint"></div>
   </form>
  </section>
@@ -108,9 +108,12 @@ const relative=s=>{if(!s)return 'Sem prazo';const d=parse(s);const diff=Math.rou
 const monthLabel=s=>{const d=parse(s);return d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase())};
 const weekday=s=>parse(s).toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
 let events=JSON.parse(localStorage.getItem('agenda_events')||'[]');
-const normalizeTask=t=>({...t,importance:t.importance||'Médio',subtasks:Array.isArray(t.subtasks)?t.subtasks.map(s=>({id:s.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),text:s.text||'',done:!!s.done})).filter(s=>s.text):[]});
-let tasks=JSON.parse(localStorage.getItem('agenda_tasks')||'[]').map(normalizeTask);
-const importanceOrder={Urgente:0,Importante:1,'Médio':2,'Secundário':3,Travado:4};
+	const todayKey=iso(today);
+	const tomorrowKey=()=>{const d=new Date(today);d.setDate(d.getDate()+1);return iso(d)};
+	const normalizeTask=t=>({...t,importance:t.importance||'Médio',doneUntil:typeof t.doneUntil==='string'&&t.doneUntil>todayKey?t.doneUntil:null,subtasks:Array.isArray(t.subtasks)?t.subtasks.map(s=>({id:s.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),text:s.text||'',done:!!s.done})).filter(s=>s.text):[]});
+	let tasks=JSON.parse(localStorage.getItem('agenda_tasks')||'[]').map(normalizeTask);
+	const importanceOrder={Urgente:0,Importante:1,'Médio':2,'Secundário':3,Travado:4};
+	const taskIsTemporarilyDone=t=>!!t.doneUntil&&t.doneUntil>todayKey;
 let screen='events',filter='upcoming',editing=null,kind='event';
 let cloudReady=false,cloudSaveTimer=null,cloudSaveInFlight=false;
 const persist=(sync=true)=>{localStorage.setItem('agenda_events',JSON.stringify(events));localStorage.setItem('agenda_tasks',JSON.stringify(tasks));if(sync)queueCloudSave();};
@@ -189,12 +192,12 @@ function renderEvents(){
   $('eventList').append(el);
  });
 }
-function renderTasks(){
- $('taskList').innerHTML='';
- tasks.sort((a,b)=>(importanceOrder[a.importance]??2)-(importanceOrder[b.importance]??2));
- if(!tasks.length){$('taskList').innerHTML='<div class="empty"><b>Tudo em dia?</b>Suas tarefas pendentes aparecerão aqui.</div>';return;}
- tasks.forEach(t=>{
-  const el=document.createElement('div');el.className='task';
+	function renderTasks(){
+	 $('taskList').innerHTML='';
+	 tasks.sort((a,b)=>{const ad=taskIsTemporarilyDone(a),bd=taskIsTemporarilyDone(b);if(ad!==bd)return ad?1:-1;return (importanceOrder[a.importance]??2)-(importanceOrder[b.importance]??2);});
+	 if(!tasks.length){$('taskList').innerHTML='<div class="empty"><b>Tudo em dia?</b>Suas tarefas pendentes aparecerão aqui.</div>';return;}
+	 tasks.forEach(t=>{
+	  const el=document.createElement('div');el.className='task'+(taskIsTemporarilyDone(t)?' temporarily-done':'');
   const main=document.createElement('div');main.className='task-main';
   const n=document.createElement('div');n.className='task-name';n.textContent=t.name;main.append(n);
   if(t.subtasks.length){const list=document.createElement('div');list.className='task-checklist';t.subtasks.forEach(s=>{const row=document.createElement('label');row.className='task-subtask'+(s.done?' done':'');const box=document.createElement('input');box.type='checkbox';box.checked=s.done;const text=document.createElement('span');text.textContent=s.text;box.addEventListener('click',ev=>{ev.stopPropagation();s.done=box.checked;persist();renderTasks();});row.append(box,text);list.append(row);});main.append(list);}
@@ -212,12 +215,13 @@ function collectSubtasks(){return Array.from($('subtaskEditorList').querySelecto
 function addSubtaskFromInput(){const input=$('subtaskInput'),text=input.value.trim();if(!text)return;const row=document.createElement('div');row.className='subtask-row';const item=document.createElement('input');item.type='text';item.maxLength=120;item.value=text;item.dataset.id=uid();const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remover subtarefa');remove.onclick=()=>row.remove();row.append(item,remove);$('subtaskEditorList').append(row);input.value='';input.focus();}
 function openEditor(k,id=null){
  kind=k;editing=id;const item=id?(k==='event'?events:tasks).find(x=>x.id===id):null;
- $('modalTitle').textContent=(item?'Editar ':'Nova ')+(k==='event'?'evento':'tarefa');
- $('eventFields').hidden=k!=='event';$('taskFields').hidden=k!=='task';$('deleteRow').hidden=!item;$('completeRow').hidden=!(item&&k==='task');
+	 $('modalTitle').textContent=(item?'Editar ':'Nova ')+(k==='event'?'evento':'tarefa');
+	 $('eventFields').hidden=k!=='event';$('taskFields').hidden=k!=='task';$('deleteRow').hidden=!item;$('completeRow').hidden=!(item&&k==='task');
+	 $('deleteItem').textContent=k==='task'?'Marcar como finalizada':'Excluir';
  $('nameInput').value=item?.name||'';
  $('dateInput').value=item?.date||iso(today);$('timeInput').value=item?.time||'';$('eventNote').value=item?.note||'';
  $('importanceInput').value=item?.importance||'Médio';renderSubtaskEditor(item?.subtasks||[]);$('subtaskInput').value='';
- $('modalHint').textContent=k==='task'?'Ao marcar como feita, a tarefa será removida definitivamente da lista.':'Toque em qualquer evento para editar seus detalhes.';
+	 $('modalHint').textContent=k==='task'?'“Marcar como feita” deixa a tarefa apagada até amanhã. “Marcar como finalizada” remove a tarefa permanentemente.':'Toque em qualquer evento para editar seus detalhes.';
  $('modalBackdrop').classList.add('show');setTimeout(()=>$('nameInput').focus(),100);
 }
 function close(){ $('modalBackdrop').classList.remove('show');}
@@ -232,16 +236,17 @@ $('editorForm').addEventListener('submit',e=>{
   if(editing)events=events.map(x=>x.id===editing?obj:x);else events.push(obj);
  }else{
   const old=editing?tasks.find(x=>x.id===editing):null;const edited=collectSubtasks();const previous=old?.subtasks||[];const subtasks=edited.map(s=>{const match=previous.find(p=>p.id===s.id);return {...s,done:match?.done||false};});
-  const obj={id:editing||uid(),name,importance:$('importanceInput').value,subtasks};
+	  const obj={id:editing||uid(),name,importance:$('importanceInput').value,doneUntil:old?.doneUntil||null,subtasks};
   if(editing)tasks=tasks.map(x=>x.id===editing?obj:x);else tasks.push(obj);
  }
  persist();close();renderEvents();renderTasks();
 });
-$('completeItem').onclick=()=>{
- if(!editing||kind!=='task')return;
- tasks=tasks.filter(x=>x.id!==editing);
- persist();close();renderTasks();
-};
+	$('completeItem').onclick=()=>{
+	 if(!editing||kind!=='task')return;
+	 const task=tasks.find(x=>x.id===editing);if(!task)return;
+	 task.doneUntil=tomorrowKey();
+	 persist();close();renderTasks();
+	};
 $('deleteItem').onclick=()=>{
  if(!editing)return;
  if(kind==='event')events=events.filter(x=>x.id!==editing);else tasks=tasks.filter(x=>x.id!==editing);
