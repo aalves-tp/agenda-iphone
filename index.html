@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111827">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -55,6 +55,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 @media(max-width:430px){.app{padding-left:14px;padding-right:14px}.backup-bar{display:block;margin:-8px 0 16px;padding:11px}.backup-bar #backupStatus{display:block;margin-bottom:10px}.backup-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.backup-button{width:100%;padding:10px 6px;font-size:11px}.tabs{margin-bottom:20px}.toolbar{align-items:flex-start}.primary{padding:10px 11px}.form-row{grid-template-columns:1fr}.subtask-add{grid-template-columns:1fr}.subtask-add button{padding:11px}}
 @media(min-width:600px){.app{padding-top:34px}.event{padding:16px}.modal-backdrop{align-items:center}}
 .queue-note{margin:-6px 0 15px;padding:11px 12px;border:1px dashed var(--line);color:var(--muted);font:11px/1.45 Arial,sans-serif}.task-side{display:grid;justify-items:end;gap:8px}.queue-add,.queue-remove,.queue-move{border:1px solid #766348;background:transparent;color:var(--accent-strong);border-radius:2px;font:700 10px Arial,sans-serif;padding:5px 7px;white-space:nowrap}.queue-add.in-queue{color:var(--muted);border-color:var(--line);cursor:default}.queue-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;padding:13px;background:linear-gradient(135deg,#2a241e,#211d19);border:1px solid var(--line);border-radius:3px;margin-bottom:8px;box-shadow:0 7px 18px #0003}.queue-position{color:var(--accent);font:700 11px Arial,sans-serif;letter-spacing:.5px;margin-bottom:5px}.queue-controls{display:flex;gap:5px;justify-content:flex-end}.queue-controls button{min-width:30px}.queue-item.temporarily-done .task-name,.queue-item.temporarily-done .task-checklist{opacity:.42}.queue-empty{border:1px dashed #6c5940;border-radius:3px;padding:30px 18px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6;margin-top:12px;background:#201b1699}.queue-empty b{display:block;color:var(--paper);font-size:16px;margin-bottom:5px}
+html,body{touch-action:manipulation}.tabs{grid-template-columns:repeat(3,1fr)}.event-search{display:grid;grid-template-columns:1fr auto;gap:7px;margin:0 0 15px;position:relative}.event-search input[type=search]{min-width:0;margin:0}.date-filter{border:1px solid #766348;background:transparent;color:var(--accent-strong);border-radius:2px;padding:0 12px;font:700 12px Arial,sans-serif;white-space:nowrap}.date-filter.active{background:#4a3b29;border-color:#94774c}.date-picker-input{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important}.event.soon{border-color:var(--accent-strong);box-shadow:0 0 0 1px #e5c98f55,0 7px 18px #0003}.app{animation:app-in .35s ease-out}.event,.task,.queue-item{animation:item-in .28s ease-out both}.event:nth-child(2),.task:nth-child(2),.queue-item:nth-child(2){animation-delay:.025s}.event:nth-child(3),.task:nth-child(3),.queue-item:nth-child(3){animation-delay:.05s}@keyframes app-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}@keyframes item-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}button,input,.tab{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,opacity .16s ease,transform .16s ease}.primary:active,.date-filter:active,.queue-add:active,.queue-remove:active,.queue-move:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -64,12 +65,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 <nav class="tabs"><button class="tab active" data-screen="events">Calendário</button><button class="tab" data-screen="tasks">Pendências</button><button class="tab" data-screen="queue">Fila</button></nav>
 <main id="eventsScreen">
   <div class="toolbar"><div><h2>Agendamentos</h2><div class="sub">Do mais próximo ao mais distante</div></div><button class="primary" id="addEvent">＋ Evento</button></div>
-  <div class="filters" id="eventFilters">
-    <button class="filter active" data-filter="upcoming">Próximos</button>
-    <button class="filter" data-filter="all">Todos</button>
-    <button class="filter" data-filter="pending">Pendentes</button>
-    <button class="filter" data-filter="done">Concluídos</button>
-  </div>
+	  <div class="event-search"><input id="eventSearch" type="search" placeholder="Buscar evento ou observação…" aria-label="Buscar eventos"><button class="date-filter" id="eventDateButton" type="button">Data</button><input id="eventDateFilter" class="date-picker-input" type="date" aria-label="Filtrar por data"></div>
   <div id="eventList"></div>
 </main>
 <main id="tasksScreen" hidden>
@@ -123,7 +119,7 @@ let events=JSON.parse(localStorage.getItem('agenda_events')||'[]');
 	const taskIsTemporarilyDone=t=>!!t.doneUntil&&t.doneUntil>todayKey;
 	const saveQueue=()=>localStorage.setItem('agenda_queue',JSON.stringify(queue));
 	const taskInQueue=id=>queue.includes(id);
-let screen='events',filter='upcoming',editing=null,kind='event';
+	let screen='events',eventSearchText='',eventDateFilter='',editing=null,kind='event';
 let cloudReady=false,cloudSaveTimer=null,cloudSaveInFlight=false;
 const persist=(sync=true)=>{localStorage.setItem('agenda_events',JSON.stringify(events));localStorage.setItem('agenda_tasks',JSON.stringify(tasks));if(sync)queueCloudSave();};
 persist(false);
@@ -169,7 +165,7 @@ function loadBackupFile(file){
    if(!confirm('Carregar este backup substituirá os eventos e tarefas atuais. Continuar?'))return;
    events=data.events.filter(e=>e&&typeof e.name==='string'&&typeof e.date==='string');
    tasks=data.tasks.filter(t=>t&&typeof t.name==='string');
-   persist();renderEvents();renderTasks();
+	   persist();renderEvents();renderTasks();renderQueue();
    setBackupStatus(`Backup carregado: ${events.length} eventos e ${tasks.length} tarefas`);
   }catch(err){setBackupStatus('Não foi possível carregar este arquivo');alert('Arquivo de backup inválido ou corrompido.');}
   $('backupInput').value='';
@@ -180,18 +176,23 @@ $('saveBackup').addEventListener('click',saveBackup);
 $('loadBackup').addEventListener('click',()=>$('backupInput').click());
 $('backupInput').addEventListener('change',e=>loadBackupFile(e.target.files[0]));
 $('todayLabel').innerHTML=today.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})+'<br>'+today.getFullYear();
-function renderEvents(){
- let arr=[...events].sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
- if(filter==='upcoming')arr=arr.filter(e=>!e.done&&parse(e.date)>=today);
- if(filter==='pending')arr=arr.filter(e=>!e.done);
- if(filter==='done')arr=arr.filter(e=>e.done);
- $('eventList').innerHTML='';
- if(!arr.length){$('eventList').innerHTML='<div class="empty"><b>Nenhum evento por aqui</b>'+ (filter==='done'?'Os eventos concluídos aparecerão aqui.':'Adicione um compromisso para começar.')+'</div>';return;}
+	function searchRegex(text){
+	 const terms=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean).map(term=>term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+	 return terms.length?new RegExp(terms.map(term=>`(?=.*${term})`).join(''),'i'):null;
+	}
+	function daysFromToday(date){return Math.round((parse(date)-today)/86400000)}
+	function renderEvents(){
+	 const matcher=searchRegex(eventSearchText);
+	 let arr=[...events].sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+	 arr=arr.filter(e=>!matcher||matcher.test((e.name+' '+(e.note||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()));
+	 if(eventDateFilter)arr=arr.filter(e=>e.date===eventDateFilter);
+	 $('eventList').innerHTML='';
+	 if(!arr.length){$('eventList').innerHTML='<div class="empty"><b>Nenhum evento encontrado</b>Ajuste a busca ou o filtro de data.</div>';return;}
  let last='';
  arr.forEach(e=>{
   const m=monthLabel(e.date);
   if(m!==last){const h=document.createElement('div');h.className='month';h.textContent=m;$('eventList').append(h);last=m;}
-  const el=document.createElement('article');el.className='event'+(e.done?' done':'');
+	  const el=document.createElement('article');const days=daysFromToday(e.date);el.className='event'+(e.done?' done':'')+(days>=0&&days<=7?' soon':'');
   const day=parse(e.date).getDate();
   el.innerHTML=`<div class="day">${day}<small>${weekday(e.date)}</small></div><div><div class="event-time">${e.time||'Sem horário'}</div><div class="event-name"></div>${e.note?'<div class="event-note"></div>':''}</div><button class="check ${e.done?'checked':''}" aria-label="${e.done?'Desmarcar':'Marcar como concluído'}">${e.done?'✓':''}</button>`;
   el.querySelector('.event-name').textContent=e.name;
@@ -237,7 +238,11 @@ function renderEvents(){
 	function moveQueue(index,delta){const target=index+delta;if(target<0||target>=queue.length)return;[queue[index],queue[target]]=[queue[target],queue[index]];saveQueue();renderQueue();}
 	function setScreen(s){screen=s;$('eventsScreen').hidden=s!=='events';$('tasksScreen').hidden=s!=='tasks';$('queueScreen').hidden=s!=='queue';$('bottomAdd').hidden=s!=='tasks';document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.screen===s));}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setScreen(b.dataset.screen)));
-document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderEvents();}));
+	$('eventSearch').addEventListener('input',e=>{eventSearchText=e.target.value;renderEvents();});
+	$('eventDateButton').addEventListener('click',()=>{const input=$('eventDateFilter');if(eventDateFilter){eventDateFilter='';input.value='';$('eventDateButton').textContent='Data';$('eventDateButton').classList.remove('active');renderEvents();return;}if(typeof input.showPicker==='function')input.showPicker();else input.click();});
+	$('eventDateFilter').addEventListener('change',e=>{eventDateFilter=e.target.value||'';const button=$('eventDateButton');if(eventDateFilter){button.textContent=parse(eventDateFilter).toLocaleDateString('pt-BR');button.classList.add('active');}else{button.textContent='Data';button.classList.remove('active');}renderEvents();});
+	document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});document.addEventListener('gestureend',e=>e.preventDefault(),{passive:false});
+	let lastTouchEnd=0;document.addEventListener('touchend',e=>{const now=Date.now();if(now-lastTouchEnd<=300)e.preventDefault();lastTouchEnd=now;},{passive:false});
 function renderSubtaskEditor(items=[]){
  $('subtaskEditorList').innerHTML='';
  items.forEach(s=>{const row=document.createElement('div');row.className='subtask-row';const input=document.createElement('input');input.type='text';input.maxLength=120;input.value=s.text;input.dataset.id=s.id;const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remover subtarefa');remove.onclick=()=>{row.remove();};row.append(input,remove);$('subtaskEditorList').append(row);});
