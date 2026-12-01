@@ -249,12 +249,13 @@ function renderSubtaskEditor(items=[]){
 }
 function collectSubtasks(){return Array.from($('subtaskEditorList').querySelectorAll('input')).map(input=>({id:input.dataset.id||uid(),text:input.value.trim(),done:false})).filter(s=>s.text);}
 function addSubtaskFromInput(){const input=$('subtaskInput'),text=input.value.trim();if(!text)return;const row=document.createElement('div');row.className='subtask-row';const item=document.createElement('input');item.type='text';item.maxLength=120;item.value=text;item.dataset.id=uid();const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remover subtarefa');remove.onclick=()=>row.remove();row.append(item,remove);$('subtaskEditorList').append(row);input.value='';input.focus();}
-function openEditor(k,id=null){
- kind=k;editing=id;const item=id?(k==='event'?events:tasks).find(x=>x.id===id):null;
-	 $('modalTitle').textContent=(item?'Editar ':'Nova ')+(k==='event'?'evento':'tarefa');
-	 $('eventFields').hidden=k!=='event';$('taskFields').hidden=k!=='task';$('deleteRow').hidden=!item;$('completeRow').hidden=!(item&&k==='task');
-	 $('deleteItem').textContent=k==='task'?'Marcar como finalizada':'Excluir';
- $('nameInput').value=item?.name||'';
+	function openEditor(k,id=null){
+	 kind=k;editing=id;const item=id?(k==='event'?events:tasks).find(x=>x.id===id):null;
+		 $('modalTitle').textContent=(item?'Editar ':'Nova ')+(k==='event'?'evento':'tarefa');
+		 $('eventFields').hidden=k!=='event';$('taskFields').hidden=k!=='task';$('deleteRow').hidden=!item;$('completeRow').hidden=!(item&&k==='task');
+		 $('deleteItem').textContent=k==='task'?'Marcar como finalizada':'Excluir';
+		 $('completeItem').textContent=k==='task'&&item&&taskIsTemporarilyDone(item)?'Restaurar':'Marcar como feita';
+	 $('nameInput').value=item?.name||'';
  $('dateInput').value=item?.date||iso(today);$('timeInput').value=item?.time||'';$('eventNote').value=item?.note||'';
  $('importanceInput').value=item?.importance||'Médio';renderSubtaskEditor(item?.subtasks||[]);$('subtaskInput').value='';
 	 $('modalHint').textContent=k==='task'?'“Marcar como feita” deixa a tarefa apagada até amanhã. “Marcar como finalizada” remove a tarefa permanentemente.':'Toque em qualquer evento para editar seus detalhes.';
@@ -277,11 +278,11 @@ $('editorForm').addEventListener('submit',e=>{
  }
 	 persist();close();renderEvents();renderTasks();renderQueue();
 	});
-		$('completeItem').onclick=()=>{
-	 if(!editing||kind!=='task')return;
-	 const task=tasks.find(x=>x.id===editing);if(!task)return;
-	 task.doneUntil=tomorrowKey();
-		 persist();close();renderTasks();renderQueue();
+		 $('completeItem').onclick=()=>{
+		 if(!editing||kind!=='task')return;
+		 const task=tasks.find(x=>x.id===editing);if(!task)return;
+		 task.doneUntil=taskIsTemporarilyDone(task)?null:tomorrowKey();
+			 persist();close();renderTasks();renderQueue();
 		};
 	$('deleteItem').onclick=()=>{
 	 if(!editing)return;
