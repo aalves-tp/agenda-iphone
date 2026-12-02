@@ -1,4 +1,4 @@
-const CACHE = "agenda-iphone-v15";
+const CACHE = "agenda-iphone-v16";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {
