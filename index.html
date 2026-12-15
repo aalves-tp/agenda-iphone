@@ -221,7 +221,8 @@ $('backupInput').addEventListener('change',e=>loadBackupFile(e.target.files[0]))
 		 [...groups.entries()].sort((a,b)=>(importanceOrder[a[0]]??3)-(importanceOrder[b[0]]??3)).forEach(([name,items])=>{
 		  const group=document.createElement('section');group.className='task-group'+(collapsedGroups[name]?' collapsed':'');
 		  const header=document.createElement('button');header.type='button';header.className='task-group-header';header.setAttribute('aria-expanded',String(!collapsedGroups[name]));
-		  header.innerHTML=`<span>${name} <span class="group-count">(${items.length})</span></span><span class="group-chevron">⌄</span>`;
+		  const activeCount=items.filter(t=>!taskIsTemporarilyDone(t)).length;
+		  header.innerHTML=`<span>${name} <span class="group-count">(${activeCount})</span></span><span class="group-chevron">⌄</span>`;
 		  header.onclick=()=>{collapsedGroups[name]=!collapsedGroups[name];localStorage.setItem('agenda_collapsed_groups',JSON.stringify(collapsedGroups));renderTasks();};
 		  const list=document.createElement('div');list.className='task-group-items';
 		  items.forEach(t=>{
