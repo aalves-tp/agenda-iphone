@@ -316,7 +316,8 @@ async function initApp(){
 	 try{await loadCloudBackup();renderEvents();renderTasks();renderQueue();cloudReady=true;}
  catch(err){console.error('Carregamento da nuvem falhou:',err);cloudReady=true;setBackupStatus('Nuvem indisponível — dados locais preservados');}
 }
-initApp();
+	const nextMidnight=new Date(today);nextMidnight.setDate(nextMidnight.getDate()+1);setTimeout(()=>location.reload(),Math.max(1000,nextMidnight.getTime()-Date.now()+500));
+	initApp();
 })();
 </script>
 </body></html>
