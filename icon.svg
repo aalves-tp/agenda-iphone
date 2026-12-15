@@ -1,1 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#111827"/><rect x="25" y="29" width="78" height="76" rx="12" fill="#1b263b" stroke="#8bd3c7" stroke-width="5"/><path d="M25 49h78" stroke="#8bd3c7" stroke-width="5"/><path d="M45 19v20M83 19v20" stroke="#8bd3c7" stroke-width="7" stroke-linecap="round"/><path d="m45 76 12 12 27-28" fill="none" stroke="#f2c879" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0d5f73"/>
+  <g transform="translate(256 270) rotate(-8)">
+    <ellipse cx="10" cy="112" rx="188" ry="24" fill="#093b47" opacity=".55"/>
+    <rect x="-180" y="-100" width="360" height="240" rx="24" fill="#b0aaa0" stroke="#ede8da" stroke-width="12"/>
+    <rect x="-166" y="-86" width="332" height="212" rx="16" fill="#eff2ed" stroke="#8f9f9d" stroke-width="8"/>
+    <rect x="-166" y="-86" width="58" height="212" rx="12" fill="#d0d6cd"/>
+    <g stroke="#a3aaa2" stroke-width="6">
+      <path d="M-90-86V126M-166-20H166M-166 18H166M-166 56H166M-166 94H166"/>
+      <path d="M-108-86V126M-54-86V126M2-86V126M58-86V126M114-86V126"/>
+    </g>
+    <rect x="-108" y="-48" width="156" height="110" rx="8" fill="#f7eee2" stroke="#bc9f69" stroke-width="7"/>
+    <g fill="#3c3e39" font-family="Georgia,serif" font-weight="700" font-size="34" text-anchor="middle">
+      <text x="-30" y="-10">AGENDA</text>
+    </g>
+    <g fill="#d64c45"><circle cx="-88" cy="-28" r="9"/><circle cx="-52" cy="-28" r="9"/><circle cx="-16" cy="-28" r="9"/><circle cx="20" cy="-28" r="9"/></g>
+    <g stroke="#7f8b84" stroke-width="5"><path d="M-108-4H48M-108 18H48M-108 40H48"/></g>
+    <g transform="translate(135 78)">
+      <circle r="74" fill="#6e4e38" stroke="#d6b57d" stroke-width="12"/>
+      <path d="M-42 10Q-40-42 0-58Q42-42 42 10L24 48H-24Z" fill="#d2bd94" stroke="#4c3b2c" stroke-width="7"/>
+      <path d="M-20 20Q0 40 22 20" fill="none" stroke="#584635" stroke-width="7"/>
+    </g>
+  </g>
+</svg>
